@@ -215,11 +215,11 @@ const en: SiteCopy = {
     },
     "stats": [
       {
-        "value": "27+",
+        "value": "33+",
         "label": "Model installations"
       },
       {
-        "value": "5,680+",
+        "value": "10,460+",
         "label": "Visitors reached"
       },
       {
@@ -408,11 +408,11 @@ const de: SiteCopy = {
     },
     "stats": [
       {
-        "value": "27+",
+        "value": "33+",
         "label": "Modell-Installationen"
       },
       {
-        "value": "5.680+",
+        "value": "10.460+",
         "label": "Besucherinnen und Besucher"
       },
       {
