@@ -196,8 +196,8 @@ const en: SiteCopy = {
         }
       ],
       "cta": "See our portfolio",
-      "settingsHeading": "Four museums, and counting",
-      "settingsBody": "Our models stand in four museums and galleries today, each one beside the work it was made from. Several more are in progress with institutions across Germany and beyond."
+      "settingsHeading": "Six museums, and counting",
+      "settingsBody": "Our models stand in six museums and galleries today, each one beside the work it was made from. Several more are in progress with institutions across Germany and beyond."
     },
     "compare": {
       "beforeLabel": "Painting",
@@ -389,8 +389,8 @@ const de: SiteCopy = {
         }
       ],
       "cta": "Unser Portfolio ansehen",
-      "settingsHeading": "Vier Museen, Tendenz steigend",
-      "settingsBody": "Unsere Modelle stehen heute in vier Museen und Galerien, jedes neben dem Werk, aus dem es entstanden ist. Weitere entstehen gerade mit Häusern in Deutschland und darüber hinaus."
+      "settingsHeading": "Sechs Museen, Tendenz steigend",
+      "settingsBody": "Unsere Modelle stehen heute in sechs Museen und Galerien, jedes neben dem Werk, aus dem es entstanden ist. Weitere entstehen gerade mit Häusern in Deutschland und darüber hinaus."
     },
     "compare": {
       "beforeLabel": "Gemälde",

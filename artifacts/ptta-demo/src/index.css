@@ -649,13 +649,26 @@
   --prada-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
+/* Fraunces at opsz 96 / weight 400, cut to basic Latin for the wordmark (SIL Open
+   Font License). `?inline` embeds it in this stylesheet, so the wordmark needs no
+   request to Google Fonts: where that is blocked or slow (Instagram's in-app
+   browser) it used to fall back to another serif. Own family name, so it never
+   mixes with the Google-hosted Fraunces the other variants use. */
+@font-face {
+  font-family: "Fraunces Wordmark";
+  src: url("./fonts/fraunces-wordmark.woff2?inline") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
 /* Wordmark typography is borrowed wholesale from the Aesop variant: Fraunces at
    its 96 optical size, regular weight, near-neutral tracking, with the ss01/ss02
    stylistic sets .aesop-root applies to it. Redeclared here rather than reusing
    .aesop-wordmark because that class resolves --aesop-serif from .aesop-root,
    which this page does not carry. */
 .prada-wordmark {
-  font-family: "Fraunces", "GT Sectra", "EB Garamond", "Cormorant Garamond", "Georgia", serif;
+  font-family: "Fraunces Wordmark", "Fraunces", "GT Sectra", "EB Garamond", "Cormorant Garamond", "Georgia", serif;
   font-weight: 400;
   letter-spacing: 0.005em;
   font-style: normal;
@@ -725,7 +738,7 @@
    experiment: swapping that element's class back to `prada-display` returns it
    to the Futura-style display face with no other change. */
 .prada-wordmark-display {
-  font-family: "Fraunces", "GT Sectra", "EB Garamond", "Cormorant Garamond", "Georgia", serif;
+  font-family: "Fraunces Wordmark", "Fraunces", "GT Sectra", "EB Garamond", "Cormorant Garamond", "Georgia", serif;
   font-weight: 400;
   letter-spacing: 0.005em;
   font-style: normal;
