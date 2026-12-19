@@ -307,13 +307,24 @@ const CUSTOMER_LOGOS = [
    under prefers-reduced-motion for the same reason the demo does — the
    animation is the content here, and stopping it leaves a still photograph
    that explains nothing. */
+/* Opens on the heat map, then the black and white grid, then a second heat map
+   that picks out separate features one after another, then the bare painting. */
 const SCAN_PASSES = [
-  { filter: "contrast(1.55) saturate(0.4) brightness(1.02)", dots: true, heat: false, mesh: false },
-  { filter: "grayscale(1) contrast(1.3) brightness(1.08)", dots: true, heat: true, mesh: false },
-  { filter: "invert(1) contrast(2.3) brightness(1.3) saturate(0)", dots: false, heat: false, mesh: true },
-  { filter: "contrast(1.1) saturate(1.15)", dots: false, heat: false, mesh: false },
+  { filter: "grayscale(1) contrast(1.3) brightness(1.08)", dots: true, heat: true, mesh: false, focus: false, ms: 2600 },
+  { filter: "invert(1) contrast(2.3) brightness(1.3) saturate(0)", dots: false, heat: false, mesh: true, focus: false, ms: 2200 },
+  { filter: "grayscale(1) contrast(1.3) brightness(1.08)", dots: false, heat: false, mesh: false, focus: true, ms: 4000 },
+  { filter: "contrast(1.1) saturate(1.15)", dots: false, heat: false, mesh: false, focus: false, ms: 2200 },
 ];
-const SCAN_PASS_MS = 2200;
+/* Where the second heat map looks, in reading order, as percentages of the
+   frame: hat, eyes, ear, beard, collar. */
+const FOCUS_SPOTS = [
+  { x: 45, y: 22, w: 46, h: 26 },
+  { x: 42, y: 46, w: 40, h: 18 },
+  { x: 69, y: 50, w: 20, h: 24 },
+  { x: 45, y: 65, w: 38, h: 26 },
+  { x: 48, y: 88, w: 34, h: 24 },
+];
+const FOCUS_STAGGER_MS = 450;
 const ACCENT_RGB = "var(--accent-rgb)";
 
 function ScanStage({ active, alt }: { active: boolean; alt: string }) {
@@ -321,11 +332,16 @@ function ScanStage({ active, alt }: { active: boolean; alt: string }) {
 
   useEffect(() => {
     if (!active) return;
-    const id = setInterval(
+    const id = setTimeout(
       () => setPass((p) => (p + 1) % SCAN_PASSES.length),
-      SCAN_PASS_MS,
+      SCAN_PASSES[pass].ms,
     );
-    return () => clearInterval(id);
+    return () => clearTimeout(id);
+  }, [active, pass]);
+
+  /* Every visit to this step starts from the first heat map. */
+  useEffect(() => {
+    if (active) setPass(0);
   }, [active]);
 
   const step = SCAN_PASSES[pass];
@@ -356,6 +372,7 @@ function ScanStage({ active, alt }: { active: boolean; alt: string }) {
           mixBlendMode: "color",
         }}
       />
+      <FocusHeat visible={step.focus} />
       <ScanLayer
         visible={step.mesh}
         style={{
@@ -377,6 +394,48 @@ function ScanStage({ active, alt }: { active: boolean; alt: string }) {
         />
       )}
     </div>
+  );
+}
+
+/* The second heat map: a dark wash in the same reds, over which each spot
+   warms up in turn. The colour sits in one blended group and the dots in
+   another, so the dots stay bright and crowd only where the map is hot. */
+function FocusHeat({ visible }: { visible: boolean }) {
+  const spots = (background: string, backgroundSize?: string, mask?: string) =>
+    FOCUS_SPOTS.map((s, i) => (
+      <div
+        key={i}
+        className="absolute"
+        style={{
+          left: `${s.x - s.w / 2}%`,
+          top: `${s.y - s.h / 2}%`,
+          width: `${s.w}%`,
+          height: `${s.h}%`,
+          background,
+          backgroundSize,
+          maskImage: mask,
+          WebkitMaskImage: mask,
+          opacity: visible ? 1 : 0,
+          transform: visible ? "scale(1)" : "scale(0.55)",
+          transition: "opacity 0.7s ease, transform 0.9s ease",
+          transitionDelay: visible ? `${300 + i * FOCUS_STAGGER_MS}ms` : "0ms",
+        }}
+      />
+    ));
+  const fade = "radial-gradient(closest-side, #000 30%, transparent 100%)";
+
+  return (
+    <>
+      <ScanLayer visible={visible} style={{ background: "rgba(120,18,6,0.6)", mixBlendMode: "color" }} />
+      <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ mixBlendMode: "hard-light" }}>
+        {spots(
+          `radial-gradient(closest-side, rgba(254,240,138,0.8) 0%, rgba(250,176,60,0.7) 30%, rgba(${ACCENT_RGB},0.6) 62%, rgba(${ACCENT_RGB},0) 100%)`,
+        )}
+      </div>
+      <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ mixBlendMode: "screen" }}>
+        {spots("radial-gradient(circle, rgba(255,244,190,0.95) 1px, transparent 1.6px)", "8px 8px", fade)}
+      </div>
+    </>
   );
 }
 
