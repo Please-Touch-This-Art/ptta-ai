@@ -310,7 +310,7 @@ const CUSTOMER_LOGOS = [
    under prefers-reduced-motion for the same reason the demo does — the
    animation is the content here, and stopping it leaves a still photograph
    that explains nothing. */
-/* Opens on the heat map, then the black and white grid, then two passes drawn
+/* Opens on the heat map, then two passes drawn
    from the relief's own depth (contour lines, then a point cloud in 3D), then
    the bare painting. `relief` names the pass ReliefScan draws; the filter just
    darkens the photograph underneath it. */
@@ -319,12 +319,10 @@ type ScanPass = {
   ms: number;
   dots?: boolean;
   heat?: boolean;
-  mesh?: boolean;
   relief?: ReliefMode;
 };
 const SCAN_PASSES: ScanPass[] = [
   { filter: "grayscale(1) contrast(1.3) brightness(1.08)", ms: 2600, dots: true, heat: true },
-  { filter: "invert(1) contrast(2.3) brightness(1.3) saturate(0)", ms: 2200, mesh: true },
   { filter: "grayscale(1) contrast(1.1) brightness(0.3)", ms: 4800, relief: "contour" },
   { filter: "grayscale(1) contrast(1.1) brightness(0.04)", ms: 5600, relief: "cloud" },
   { filter: "contrast(1.1) saturate(1.15)", ms: 2200 },
@@ -389,13 +387,6 @@ function ScanStage({ active, alt }: { active: boolean; alt: string }) {
         paintingSrc={COMPARE_BEFORE}
         onReady={onReliefReady}
         onFail={onReliefFail}
-      />
-      <ScanLayer
-        visible={!!step.mesh}
-        style={{
-          backgroundImage: `repeating-linear-gradient(0deg, rgba(${ACCENT_RGB},0.75) 0 1px, transparent 1px 12px), repeating-linear-gradient(90deg, rgba(${ACCENT_RGB},0.75) 0 1px, transparent 1px 12px)`,
-          mixBlendMode: "screen",
-        }}
       />
       {active && !step.relief && (
         <div
