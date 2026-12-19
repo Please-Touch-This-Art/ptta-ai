@@ -17,6 +17,7 @@ import { siteCopy } from "@/content/pradaCopy";
 import { useLanguage } from "@/context/LanguageContext";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { PradaHeader } from "@/components/prada/PradaHeader";
+import { ReliefScan, type ReliefMode } from "@/components/prada/ReliefScan";
 import { PradaFooter } from "@/components/prada/PradaFooter";
 import { useSiteGo, useScrollToHashOnMount } from "@/components/prada/useSiteGo";
 
@@ -104,6 +105,8 @@ const COLLAGE_PAIR = [
 /* Before/after: the painting and the tactile relief made from it, cropped and
    scaled to the same frame so the wipe lands on the same composition. */
 const COMPARE_BEFORE = `${BASE}/compare/vangogh-painting.jpg`;
+/* Height of the relief over the painting, taken from the model below. */
+const COMPARE_DEPTH = `${BASE}/compare/vangogh-depth.webp`;
 const COMPARE_AFTER = `${BASE}/compare/vangogh-relief.jpg`;
 /* The coloured relief: a "painting" material with the artwork baked on as a
    base-colour texture, so it turns in full colour rather than in the cream of
@@ -307,47 +310,54 @@ const CUSTOMER_LOGOS = [
    under prefers-reduced-motion for the same reason the demo does — the
    animation is the content here, and stopping it leaves a still photograph
    that explains nothing. */
-/* Opens on the heat map, then the black and white grid, then a second heat map
-   that picks out separate features one after another, then the bare painting. */
-const SCAN_PASSES = [
-  { filter: "grayscale(1) contrast(1.3) brightness(1.08)", dots: true, heat: true, mesh: false, focus: false, ms: 2600 },
-  { filter: "invert(1) contrast(2.3) brightness(1.3) saturate(0)", dots: false, heat: false, mesh: true, focus: false, ms: 2200 },
-  { filter: "grayscale(1) contrast(1.3) brightness(1.08)", dots: false, heat: false, mesh: false, focus: true, ms: 4000 },
-  { filter: "contrast(1.1) saturate(1.15)", dots: false, heat: false, mesh: false, focus: false, ms: 2200 },
+/* Opens on the heat map, then the black and white grid, then two passes drawn
+   from the relief's own depth (contour lines, then a point cloud in 3D), then
+   the bare painting. `relief` names the pass ReliefScan draws; the filter just
+   darkens the photograph underneath it. */
+type ScanPass = {
+  filter: string;
+  ms: number;
+  dots?: boolean;
+  heat?: boolean;
+  mesh?: boolean;
+  relief?: ReliefMode;
+};
+const SCAN_PASSES: ScanPass[] = [
+  { filter: "grayscale(1) contrast(1.3) brightness(1.08)", ms: 2600, dots: true, heat: true },
+  { filter: "invert(1) contrast(2.3) brightness(1.3) saturate(0)", ms: 2200, mesh: true },
+  { filter: "grayscale(1) contrast(1.1) brightness(0.3)", ms: 4800, relief: "contour" },
+  { filter: "grayscale(1) contrast(1.1) brightness(0.04)", ms: 5600, relief: "cloud" },
+  { filter: "contrast(1.1) saturate(1.15)", ms: 2200 },
 ];
-/* Where the second heat map looks, in reading order, as percentages of the
-   frame: hat, eyes, ear, beard, collar. */
-const FOCUS_SPOTS = [
-  { x: 45, y: 22, w: 46, h: 26 },
-  { x: 42, y: 46, w: 40, h: 18 },
-  { x: 69, y: 50, w: 20, h: 24 },
-  { x: 45, y: 65, w: 38, h: 26 },
-  { x: 48, y: 88, w: 34, h: 24 },
-];
-const FOCUS_STAGGER_MS = 450;
+/* Without WebGL2 the two relief passes have nothing to draw, so they are left out. */
+const FLAT_PASSES = SCAN_PASSES.filter((p) => !p.relief);
 const ACCENT_RGB = "var(--accent-rgb)";
 
 function ScanStage({ active, alt }: { active: boolean; alt: string }) {
+  const frameRef = useRef<HTMLDivElement>(null);
+  const onScreen = useOnScreen(frameRef);
+  const playing = active && onScreen;
   const [pass, setPass] = useState(0);
+  const [reliefReady, setReliefReady] = useState(false);
+  const onReliefReady = useCallback(() => setReliefReady(true), []);
+  const onReliefFail = useCallback(() => setReliefReady(false), []);
+
+  const passes = reliefReady ? SCAN_PASSES : FLAT_PASSES;
+  const step = passes[pass % passes.length];
 
   useEffect(() => {
-    if (!active) return;
-    const id = setTimeout(
-      () => setPass((p) => (p + 1) % SCAN_PASSES.length),
-      SCAN_PASSES[pass].ms,
-    );
+    if (!playing) return;
+    const id = setTimeout(() => setPass((p) => (p + 1) % passes.length), step.ms);
     return () => clearTimeout(id);
-  }, [active, pass]);
+  }, [playing, pass, passes, step]);
 
-  /* Every visit to this step starts from the first heat map. */
+  /* Every visit to this step starts from the heat map. */
   useEffect(() => {
-    if (active) setPass(0);
-  }, [active]);
-
-  const step = SCAN_PASSES[pass];
+    if (playing) setPass(0);
+  }, [playing]);
 
   return (
-    <div className="absolute inset-0 overflow-hidden bg-[#0a0806]">
+    <div ref={frameRef} className="absolute inset-0 overflow-hidden bg-[#0a0806]">
       <img
         src={COMPARE_BEFORE}
         alt={alt}
@@ -357,7 +367,7 @@ function ScanStage({ active, alt }: { active: boolean; alt: string }) {
         style={{ filter: step.filter, transition: "filter 1.1s ease" }}
       />
       <ScanLayer
-        visible={step.dots}
+        visible={!!step.dots}
         style={{
           backgroundImage: `radial-gradient(circle, rgba(${ACCENT_RGB},0.75) 1px, transparent 1.6px)`,
           backgroundSize: "14px 14px",
@@ -365,22 +375,29 @@ function ScanStage({ active, alt }: { active: boolean; alt: string }) {
         }}
       />
       <ScanLayer
-        visible={step.heat}
+        visible={!!step.heat}
         style={{
           background:
             "radial-gradient(ellipse 58% 52% at 50% 42%, rgba(254,240,138,0.85) 0%, rgba(var(--accent-rgb),0.75) 30%, rgba(120,18,6,0.55) 65%, rgba(12,10,9,0.5) 100%)",
           mixBlendMode: "color",
         }}
       />
-      <FocusHeat visible={step.focus} />
+      <ReliefScan
+        mode={active ? (step.relief ?? null) : null}
+        running={active && onScreen}
+        depthSrc={COMPARE_DEPTH}
+        paintingSrc={COMPARE_BEFORE}
+        onReady={onReliefReady}
+        onFail={onReliefFail}
+      />
       <ScanLayer
-        visible={step.mesh}
+        visible={!!step.mesh}
         style={{
           backgroundImage: `repeating-linear-gradient(0deg, rgba(${ACCENT_RGB},0.75) 0 1px, transparent 1px 12px), repeating-linear-gradient(90deg, rgba(${ACCENT_RGB},0.75) 0 1px, transparent 1px 12px)`,
           mixBlendMode: "screen",
         }}
       />
-      {active && (
+      {active && !step.relief && (
         <div
           aria-hidden="true"
           className="absolute left-0 right-0 pointer-events-none"
@@ -394,48 +411,6 @@ function ScanStage({ active, alt }: { active: boolean; alt: string }) {
         />
       )}
     </div>
-  );
-}
-
-/* The second heat map: a dark wash in the same reds, over which each spot
-   warms up in turn. The colour sits in one blended group and the dots in
-   another, so the dots stay bright and crowd only where the map is hot. */
-function FocusHeat({ visible }: { visible: boolean }) {
-  const spots = (background: string, backgroundSize?: string, mask?: string) =>
-    FOCUS_SPOTS.map((s, i) => (
-      <div
-        key={i}
-        className="absolute"
-        style={{
-          left: `${s.x - s.w / 2}%`,
-          top: `${s.y - s.h / 2}%`,
-          width: `${s.w}%`,
-          height: `${s.h}%`,
-          background,
-          backgroundSize,
-          maskImage: mask,
-          WebkitMaskImage: mask,
-          opacity: visible ? 1 : 0,
-          transform: visible ? "scale(1)" : "scale(0.55)",
-          transition: "opacity 0.7s ease, transform 0.9s ease",
-          transitionDelay: visible ? `${300 + i * FOCUS_STAGGER_MS}ms` : "0ms",
-        }}
-      />
-    ));
-  const fade = "radial-gradient(closest-side, #000 30%, transparent 100%)";
-
-  return (
-    <>
-      <ScanLayer visible={visible} style={{ background: "rgba(120,18,6,0.6)", mixBlendMode: "color" }} />
-      <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ mixBlendMode: "hard-light" }}>
-        {spots(
-          `radial-gradient(closest-side, rgba(254,240,138,0.8) 0%, rgba(250,176,60,0.7) 30%, rgba(${ACCENT_RGB},0.6) 62%, rgba(${ACCENT_RGB},0) 100%)`,
-        )}
-      </div>
-      <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{ mixBlendMode: "screen" }}>
-        {spots("radial-gradient(circle, rgba(255,244,190,0.95) 1px, transparent 1.6px)", "8px 8px", fade)}
-      </div>
-    </>
   );
 }
 
